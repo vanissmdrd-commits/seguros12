@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gestor de Seguros de Coche</title>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#222222">
+  <style>
+    :root { --bg:#0b0b0b; --txt:#f5f5f5; --card:#1b1b1b; --accent:#4caf50; --muted:#c9c9c9; }
+    :root.light { --bg:#ffffff; --txt:#111; --card:#f2f2f2; --accent:#1976d2; --muted:#333; }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Noto Sans,"Helvetica Neue",Arial;background:var(--bg);color:var(--txt)}
+    header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid #2a2a2a;display:flex;gap:10px;align-items:center;padding:12px 16px}
+    h1{font-size:20px;margin:0}
+    main{max-width:1100px;margin:24px auto;padding:0 16px}
+    .row{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+    .card{background:var(--card);border:1px solid #2a2a2a;border-radius:12px;padding:16px;box-shadow:0 2px 12px rgba(0,0,0,.15)}
+    label{font-size:12px;color:var(--muted);display:block;margin-bottom:6px}
+    input,select,button,textarea{width:100%;padding:10px 12px;border-radius:10px;border:1px solid #3a3a3a;background:transparent;color:var(--txt);outline:none}
+    input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(76,175,80,.15)}
+    button{background:var(--accent);border:none;color:#fff;cursor:pointer;font-weight:600}
+    button.secondary{background:transparent;color:var(--txt);border:1px solid #3a3a3a}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:10px;border-bottom:1px dashed #3a3a3a;text-align:left}
+    th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+    .actions{display:flex;gap:8px}
+    .toolbar{display:flex;gap:10px;flex-wrap:wrap}
+    .badge{padding:4px 8px;border-radius:999px;font-size:12px;border:1px solid #3a3a3a}
+    .ok{background:rgba(76,175,80,.15);border-color:rgba(76,175,80,.35)}
+    .warn{background:rgba(255,193,7,.15);border-color:rgba(255,193,7,.35)}
+    .danger{background:rgba(244,67,54,.15);border-color:rgba(244,67,54,.35)}
+    .grid{display:grid;gap:14px}
+    @media (max-width:900px){.row{grid-template-columns:1fr 1fr}}
+    @media print{header,#formCard,#toolbar{display:none!important}body{background:#fff;color:#000}.card{border:none;box-shadow:none}}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Gestor de Seguros de Coche</h1>
+    <div style="margin-left:auto;display:flex;gap:8px">
+      <button id="themeBtn" class="secondary" title="Cambiar tema">🎨 Tema</button>
+      <button id="installBtn" class="secondary" title="Instalar como app">📲 Instalar</button>
+      <button onclick="window.print()" class="secondary" title="Imprimir informe">🖨️ Imprimir</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="toolbar" class="card toolbar">
+      <button id="exportBtn" class="secondary">📦 Exportar datos</button>
+      <input type="file" id="importFile" accept="application/json" style="max-width:240px">
+      <button id="checkRemindersBtn" class="secondary">🔔 Generar recordatorios hoy</button>
+      <button id="testEmailBtn">✉️ Enviar email de prueba</button>
+    </div>
+
+    <div id="formCard" class="card grid">
+      <div class="row">
+        <div><label>Compañía</label><input id="compania" placeholder="Ej: Mapfre"></div>
+        <div><label>Nº de póliza</label><input id="poliza" placeholder="ABC-123456"></div>
+        <div><label>Fecha de efecto</label><input id="fechaEfecto" type="date"></div>
+        <div><label>Matrícula</label><input id="matricula" placeholder="1234-ABC"></div>
+        <div><label>Modelo</label><input id="modelo" placeholder="Seat Ibiza 1.0"></div>
+        <div><label>Riesgo</label><input id="riesgo" placeholder="Terceros, Todo Riesgo..."></div>
+      </div>
+      <div class="row">
+        <div>
+          <label>Periodicidad</label>
+          <select id="periodicidad"><option value="anual">Anual</option><option value="semestral">Semestral</option></select>
+        </div>
+        <div><label>Correo para avisos</label><input id="email" type="email" placeholder="tucorreo@dominio.com"></div>
+        <div><label>&nbsp;</label><button id="addBtn">➕ Guardar póliza</button></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <table id="tabla">
+        <thead>
+          <tr>
+            <th>Compañía</th><th>Póliza</th><th>Efecto</th><th>Vencimiento</th>
+            <th>Matrícula</th><th>Modelo</th><th>Riesgo</th><th>Periodicidad</th><th>Días restantes</th><th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </main>
+
+  <script>
+  // Tema
+  const savedTheme = localStorage.getItem('theme') || 'dark';
+  if (savedTheme === 'light') document.documentElement.classList.add('light');
+  document.getElementById('themeBtn').onclick = () => {
+    document.documentElement.classList.toggle('light');
+    localStorage.setItem('theme', document.documentElement.classList.contains('light') ? 'light' : 'dark');
+  };
+
+  // PWA install
+  let deferredPrompt;
+  const installBtn = document.getElementById('installBtn');
+  installBtn.style.display = 'none';
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; installBtn.style.display='inline-block'; });
+  installBtn.addEventListener('click', async () => { if (!deferredPrompt) return; deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt=null; installBtn.style.display='none'; });
+
+  // Data
+  const KEY = 'polizas_coche_v1';
+  const load = () => JSON.parse(localStorage.getItem(KEY) || '[]');
+  const save = (arr) => localStorage.setItem(KEY, JSON.stringify(arr));
+  const addPoliza = (o) => { const d=load(); d.push({id:crypto.randomUUID(),...o}); save(d); render(); };
+  const updatePoliza = (id, patch) => { const d=load().map(p=>p.id===id?{...p,...patch}:p); save(d); render(); };
+  const removePoliza = (id) => { save(load().filter(p=>p.id!==id)); render(); };
+
+  function calcularVencimiento(fechaEfectoStr, periodicidad) {
+    const d = new Date(fechaEfectoStr + "T00:00:00");
+    if (periodicidad === 'semestral') d.setMonth(d.getMonth() + 6);
+    else d.setFullYear(d.getFullYear() + 1);
+    return d.toISOString().slice(0,10);
+  }
+  function diasRestantes(fechaStr) {
+    const hoy = new Date(); hoy.setHours(0,0,0,0);
+    const f = new Date(fechaStr + "T00:00:00");
+    return Math.round((f - hoy) / (1000*60*60*24));
+  }
+
+  function render() {
+    const tbody = document.querySelector('#tabla tbody'); tbody.innerHTML='';
+    const data = load().sort((a,b)=> new Date(a.fechaEfecto) - new Date(b.fechaEfecto));
+    for (const p of data) {
+      const venc = calcularVencimiento(p.fechaEfecto, p.periodicidad);
+      const dias = diasRestantes(venc);
+      const cls = dias > 60 ? 'ok' : (dias >= 0 ? (dias <= 45 ? 'danger' : 'warn') : 'danger');
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${p.compania}</td><td>${p.poliza}</td><td>${p.fechaEfecto}</td><td>${venc}</td>
+        <td>${p.matricula}</td><td>${p.modelo}</td><td>${p.riesgo}</td><td>${p.periodicidad}</td>
+        <td><span class="badge ${cls}">${dias} días</span></td>
+        <td class="actions">
+          <button class="secondary" data-edit="${p.id}">✏️</button>
+          <button class="secondary" data-del="${p.id}">🗑️</button>
+          <button class="secondary" data-mail="${p.id}">✉️ Aviso</button>
+        </td>`;
+      tbody.appendChild(tr);
+    }
+  }
+
+  document.getElementById('addBtn').onclick = () => {
+    const compania = document.getElementById('compania').value.trim();
+    const poliza = document.getElementById('poliza').value.trim();
+    const fechaEfecto = document.getElementById('fechaEfecto').value;
+    const matricula = document.getElementById('matricula').value.trim();
+    const modelo = document.getElementById('modelo').value.trim();
+    const riesgo = document.getElementById('riesgo').value.trim();
+    const periodicidad = document.getElementById('periodicidad').value;
+    const email = document.getElementById('email').value.trim();
+    if (!compania || !poliza || !fechaEfecto || !matricula || !modelo || !riesgo) { alert('Rellena todos los campos.'); return; }
+    addPoliza({compania, poliza, fechaEfecto, matricula, modelo, riesgo, periodicidad, email});
+    document.getElementById('compania').value=''; document.getElementById('poliza').value='';
+    document.getElementById('fechaEfecto').value=''; document.getElementById('matricula').value='';
+    document.getElementById('modelo').value=''; document.getElementById('riesgo').value='';
+  };
+
+  document.querySelector('#tabla').addEventListener('click', async (e) => {
+    const idDel = e.target.getAttribute('data-del');
+    const idEdit = e.target.getAttribute('data-edit');
+    const idMail = e.target.getAttribute('data-mail');
+    if (idDel) { if (confirm('¿Eliminar esta póliza?')) removePoliza(idDel); }
+    else if (idEdit) {
+      const p = load().find(x=>x.id===idEdit); if (!p) return;
+      const nuevoEmail = prompt('Correo para avisos:', p.email || ''); if (nuevoEmail !== null) updatePoliza(idEdit, { email: nuevoEmail });
+    } else if (idMail) {
+      const p = load().find(x=>x.id===idMail); if (!p) return; await enviarAviso(p);
+    }
+  });
+
+  // Import / Export
+  document.getElementById('exportBtn').onclick = () => {
+    const data = load();
+    const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+    const url = URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='polizas.json'; a.click(); URL.revokeObjectURL(url);
+  };
+  document.getElementById('importFile').addEventListener('change', (e) => {
+    const file = e.target.files[0]; if (!file) return; const reader = new FileReader();
+    reader.onload = () => { try { const data = JSON.parse(reader.result); if (Array.isArray(data)) { localStorage.setItem(KEY, JSON.stringify(data)); render(); alert('Importado.'); } } catch { alert('Archivo no válido.'); } };
+    reader.readAsText(file);
+  });
+
+  // Mailgun via Netlify Function
+  async function enviarAviso(p) {
+    const venc = calcularVencimiento(p.fechaEfecto, p.periodicidad);
+    const dias = diasRestantes(venc);
+    const to = (p.email || '').trim(); if (!to) { alert('Configura un correo en la póliza.'); return; }
+    const res = await fetch('/.netlify/functions/send-email', { method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        to,
+        subject: `Aviso de renovación seguro ${p.matricula} (${dias} días)`,
+        text: `Tu seguro (${p.compania}, póliza ${p.poliza}) vence el ${venc}. Quedan ${dias} días.`,
+        html: `<p><strong>Aviso de renovación</strong></p>
+               <p>Compañía: ${p.compania}<br>Póliza: ${p.poliza}<br>Matrícula: ${p.matricula}<br>Modelo: ${p.modelo}<br>Riesgo: ${p.riesgo}<br>Periodicidad: ${p.periodicidad}<br><strong>Vencimiento:</strong> ${venc} (${dias} días)</p>`
+      })});
+    const json = await res.json().catch(()=>({}));
+    if (res.ok) alert('Email enviado ✅'); else alert('Error enviando email: ' + (json.error || res.status));
+  }
+
+  document.getElementById('testEmailBtn').onclick = async () => {
+    const to = prompt('¿A qué correo quieres enviar la prueba?'); if (!to) return;
+    const res = await fetch('/.netlify/functions/send-email', { method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ to, subject:'Prueba de Mailgun', text:'Esto es un email de prueba desde la app de Seguros.', html:'<p>Esto es un <strong>email de prueba</strong> desde la app de Seguros.</p>' })});
+    const json = await res.json().catch(()=>({}));
+    if (res.ok) alert('Prueba enviada ✅'); else alert('Error: ' + (json.error || res.status));
+  };
+
+  // Recordatorios (45 días)
+  document.getElementById('checkRemindersBtn').onclick = () => {
+    const data = load();
+    const hoy = new Date(); hoy.setHours(0,0,0,0);
+    const targetDiff = 45;
+    data.forEach(p => {
+      const venc = calcularVencimiento(p.fechaEfecto, p.periodicidad);
+      const f = new Date(venc + "T00:00:00");
+      const dias = Math.round((f - hoy) / (1000*60*60*24));
+      if (dias === targetDiff) enviarAviso(p);
+    });
+    alert('Comprobación de recordatorios completada.');
+  };
+
+  // Init y SW
+  render();
+  if ('serviceWorker' in navigator) { navigator.serviceWorker.register('service-worker.js'); }
+  </script>
+</body>
+</html>
